@@ -125,13 +125,29 @@ class ExpoInAppUpdatesModule : Module() {
                     sendEvent(EVENT_UPDATE_START, mapOf("updateType" to updateTypeName))
 
                     appContext.currentActivity?.let { activity ->
-                        val appUpdateOptions = AppUpdateOptions.newBuilder(updateType)
-                            .setAllowAssetPackDeletion(true)
-                            .build()
+                        try {
+                            val appUpdateOptions = AppUpdateOptions.newBuilder(updateType)
+                                .setAllowAssetPackDeletion(true)
+                                .build()
 
-                        appUpdateManager.startUpdateFlowForResult(appUpdateInfo, activity, appUpdateOptions, requestCode)
+                            appUpdateManager.startUpdateFlowForResult(appUpdateInfo, activity, appUpdateOptions, requestCode)
 
-                        promise.resolve(true)
+                            promise.resolve(true)
+                        } catch (e: android.content.IntentSender.SendIntentException) {
+                            redirectToStore()
+                            promise.resolve(mapOf(
+                                "success" to false,
+                                "fallback" to "playStore",
+                                "reason" to "In-app update flow failed, redirected to Play Store"
+                            ))
+                        } catch (e: Exception) {
+                            redirectToStore()
+                            promise.resolve(mapOf(
+                                "success" to false,
+                                "fallback" to "playStore",
+                                "reason" to "Unexpected error: ${e.message}"
+                            ))
+                        }
                     } ?: run {
                         promise.reject(CodedException("Current activity is null"))
                     }
